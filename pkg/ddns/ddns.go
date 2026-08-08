@@ -89,17 +89,17 @@ func updateIPv4(ctx context.Context, client Client, ip net.IP) {
 	}
 
 	dnsIP, recordID, err := client.GetCurrentIPv4(ctx)
-	if err != nil || dnsIP == nil {
-		slog.Error("failed to find interface with public ip", "ip", ip, "error", err)
+	if err != nil {
+		slog.Error("failed get A record", "error", err)
 		return
 	}
 
 	// Compare the current public IP with the DNS record IP
-	if ip.String() != dnsIP.String() {
+	if dnsIP == nil || ip.String() != dnsIP.String() {
 		// IP addresses don't match, update the DNS record
 		err := client.SetARecordIP(ctx, ip, recordID)
 		if err != nil {
-			slog.Error("failed to set a record content", "error", err)
+			slog.Error("failed to set A record content", "error", err)
 			return
 		}
 		slog.Info("DNS A record updated", "updated_content", ip.String(), "previous_content", dnsIP.String())
@@ -118,13 +118,13 @@ func updateIPv6(ctx context.Context, client Client, ip net.IP) {
 	}
 
 	dnsIP, recordID, err := client.GetCurrentIPv6(ctx)
-	if err != nil || dnsIP == nil {
-		slog.Error("failed to find interface with public ip", "ip", ip, "error", err)
+	if err != nil {
+		slog.Error("failed get AAAA record", "error", err)
 		return
 	}
 
 	// Compare the current public IP with the DNS record IP
-	if ip.String() != dnsIP.String() {
+	if dnsIP == nil || ip.String() != dnsIP.String() {
 		// IP addresses don't match, update the DNS record
 		err := client.SetAAAARecordIP(ctx, ip, recordID)
 		if err != nil {

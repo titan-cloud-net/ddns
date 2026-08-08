@@ -53,7 +53,7 @@ func (c *client) GetCurrentIPv4(ctx context.Context) (ip net.IP, recordID string
 	}
 
 	if len(res.Result) != 0 {
-		ipv4 := net.ParseIP(res.Result[0].Content)
+		ipv4 := net.ParseIP(res.Result[0].Content).To4()
 		if ipv4 != nil {
 			ip = ipv4
 		}
@@ -62,9 +62,24 @@ func (c *client) GetCurrentIPv4(ctx context.Context) (ip net.IP, recordID string
 	return
 }
 
-// SetARecordIP updates the DNS A record with the specified IP address
-// It uses the record ID to target the specific record to update
+// SetARecordIP updates the DNS A record with the specified IP address, creating it
+// at the zone apex ("@") if it doesn't exist yet
 func (c *client) SetARecordIP(ctx context.Context, ip net.IP, recordID string) (err error) {
+	if recordID == "" {
+		_, err = c.DNS.Records.New(ctx, dns.RecordNewParams{
+			ZoneID: cloudflare.F(*c.zoneID),
+			Body: dns.ARecordParam{
+				Name:    cloudflare.F("@"),
+				TTL:     cloudflare.F(dns.TTL1),
+				Type:    cloudflare.F(dns.ARecordTypeA),
+				Content: cloudflare.F(ip.To4().String()),
+			}})
+		if err != nil {
+			err = fmt.Errorf("failed to create DNS A record: %w", err)
+		}
+		return
+	}
+
 	_, err = c.DNS.Records.Edit(ctx, recordID,
 		dns.RecordEditParams{
 			ZoneID: cloudflare.F(*c.zoneID),
@@ -89,7 +104,7 @@ func (c *client) GetCurrentIPv6(ctx context.Context) (ip net.IP, recordID string
 	}
 
 	if len(res.Result) != 0 {
-		ipv6 := net.ParseIP(res.Result[0].Content)
+		ipv6 := net.ParseIP(res.Result[0].Content).To16()
 		if ipv6 != nil {
 			ip = ipv6
 		}
@@ -98,9 +113,24 @@ func (c *client) GetCurrentIPv6(ctx context.Context) (ip net.IP, recordID string
 	return
 }
 
-// SetAAAARecordIP updates the DNS AAAA record with the specified IP address
-// It uses the record ID to target the specific record to update
+// SetAAAARecordIP updates the DNS AAAA record with the specified IP address, creating
+// it at the zone apex ("@") if it doesn't exist yet
 func (c *client) SetAAAARecordIP(ctx context.Context, ip net.IP, recordID string) (err error) {
+	if recordID == "" {
+		_, err = c.DNS.Records.New(ctx, dns.RecordNewParams{
+			ZoneID: cloudflare.F(*c.zoneID),
+			Body: dns.AAAARecordParam{
+				Name:    cloudflare.F("@"),
+				TTL:     cloudflare.F(dns.TTL1),
+				Type:    cloudflare.F(dns.AAAARecordTypeAAAA),
+				Content: cloudflare.F(ip.To16().String()),
+			}})
+		if err != nil {
+			err = fmt.Errorf("failed to create DNS AAAA record: %w", err)
+		}
+		return
+	}
+
 	_, err = c.DNS.Records.Edit(ctx, recordID,
 		dns.RecordEditParams{
 			ZoneID: cloudflare.F(*c.zoneID),
