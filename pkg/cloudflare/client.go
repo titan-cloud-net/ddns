@@ -17,7 +17,8 @@ import (
 
 // client implements the ddns.Client interface using the Cloudflare API
 type client struct {
-	zoneID *string // Cloudflare zone ID, populated during startup
+	zoneID   *string // Cloudflare zone ID, populated during startup
+	zoneName string  // Cloudflare zone name (e.g. "example.com"), also the apex record's Name
 	*cloudflare.Client
 }
 
@@ -32,6 +33,7 @@ func NewClient() ddns.Client {
 func Invoke(lifecycle fx.Lifecycle, dc ddns.Client, cfg ddns.Config) {
 	lifecycle.Append(fx.StartHook(func(ctx context.Context) (err error) {
 		if client, ok := dc.(*client); ok {
+			client.zoneName = cfg.ZoneName
 			// Initialize the zone ID before the service begins
 			client.zoneID, err = client.findZoneID(ctx, cfg.ZoneName)
 		}
@@ -46,7 +48,8 @@ func (c *client) GetCurrentIPv4(ctx context.Context) (ip net.IP, recordID string
 	res, err := c.DNS.Records.List(ctx,
 		dns.RecordListParams{
 			ZoneID: cloudflare.F(*c.zoneID),
-			Type:   cloudflare.F(dns.RecordListParamsTypeA)})
+			Type:   cloudflare.F(dns.RecordListParamsTypeA),
+			Name:   cloudflare.F(dns.RecordListParamsName{Exact: cloudflare.F(c.zoneName)})})
 	if err != nil {
 		err = fmt.Errorf("failed to find A record IP: %w", err)
 		return
@@ -97,7 +100,8 @@ func (c *client) GetCurrentIPv6(ctx context.Context) (ip net.IP, recordID string
 	res, err := c.DNS.Records.List(ctx,
 		dns.RecordListParams{
 			ZoneID: cloudflare.F(*c.zoneID),
-			Type:   cloudflare.F(dns.RecordListParamsTypeAAAA)})
+			Type:   cloudflare.F(dns.RecordListParamsTypeAAAA),
+			Name:   cloudflare.F(dns.RecordListParamsName{Exact: cloudflare.F(c.zoneName)})})
 	if err != nil {
 		err = fmt.Errorf("failed to find AAAA record IP: %w", err)
 		return
