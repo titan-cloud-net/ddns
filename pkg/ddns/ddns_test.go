@@ -92,3 +92,33 @@ func TestRunIPv6(t *testing.T) {
 	close(watcher.updates)
 	run(ctx, client, watcher)
 }
+
+// TestRunIPv6OutsideGlobalUnicast verifies that IPv6 addresses outside
+// 2000::/3 never reach the DNS client, even when net.IP.IsGlobalUnicast
+// accepts them
+func TestRunIPv6OutsideGlobalUnicast(t *testing.T) {
+	publicIPv4.Store(nil)
+	publicIPv6.Store(nil)
+
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+
+	// No expectations: any call to the client fails the test
+	client := NewMockClient(t)
+
+	ips := []string{
+		`::192.0.2.1`,      // IPv4-compatible address on a sit (6rd) tunnel
+		`64:ff9b::1.1.1.1`, // NAT64 well-known prefix
+		`100::1`,           // discard-only prefix
+	}
+	watcher := &fakeWatcher{updates: make(chan net.IP, len(ips))}
+	for _, s := range ips {
+		ip := net.ParseIP(s)
+		if !ip.IsGlobalUnicast() {
+			t.Fatalf("%s: expected IsGlobalUnicast to accept it, or this case tests nothing", s)
+		}
+		watcher.updates <- ip
+	}
+	close(watcher.updates)
+	run(ctx, client, watcher)
+}
