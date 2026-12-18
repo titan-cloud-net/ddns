@@ -45,6 +45,10 @@ var (
 	publicIPv6 atomic.Pointer[net.IP]
 )
 
+// globalUnicastIPv6 is 2000::/3, the block IANA assigns global unicast
+// IPv6 addresses from
+var globalUnicastIPv6 = &net.IPNet{IP: net.ParseIP("2000::"), Mask: net.CIDRMask(3, 128)}
+
 func Invoke(p params) {
 	ctx, cancel := context.WithCancel(context.Background())
 	p.Lifecycle.Append(fx.StartStopHook(
@@ -69,8 +73,10 @@ func run(ctx context.Context, client Client, watcher netlink.Watcher) {
 				continue
 			}
 
-			// Update the AAAA record for an IPv6 address
-			if ip.To16() != nil {
+			// Update the AAAA record for an IPv6 address. Only 2000::/3 is
+			// published: IsGlobalUnicast also accepts IPv4-compatible
+			// ::a.b.c.d addresses, which Linux puts on sit (6in4/6rd) tunnels.
+			if ip.To16() != nil && globalUnicastIPv6.Contains(ip) {
 				updateIPv6(ctx, client, ip)
 				continue
 			}
