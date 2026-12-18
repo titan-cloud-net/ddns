@@ -31,7 +31,7 @@ binary/test can't be *executed* locally (`exec format error`).
   local working directory won't work because the path doesn't exist on the remote host; instead
   build an image that `COPY`s the source in:
   ```
-  FROM golang:1.26      # match the `go` directive in go.mod
+  FROM golang:1.27      # match the `go` directive in go.mod
   WORKDIR /src
   COPY . .
   CMD ["go", "test", "./...", "-v"]
